@@ -1,0 +1,1 @@
+const database=process.env.CRM_DB_NAME;if(!['frozex_call_intelligence','frozex_call_intelligence_test'].includes(database))throw Error('Invalid CRM database');db.getSiblingDB(database).createUser({user:'crm_app',pwd:process.env.CRM_DB_PASSWORD,roles:[{role:'readWrite',db:database}]});

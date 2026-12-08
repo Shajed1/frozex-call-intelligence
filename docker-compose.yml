@@ -1,0 +1,54 @@
+name: frozex-call-intelligence
+services:
+  crm-mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: crm_root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?run setup-env}
+      CRM_DB_NAME: ${CRM_DB_NAME:?run setup-env}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD:?run setup-env}
+    volumes:
+      - crm_data:/data/db
+      - ./infrastructure/mongo/init.js:/docker-entrypoint-initdb.d/01-crm.js:ro
+    networks: [crm_private]
+    mem_limit: 1100m
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, 'db.adminCommand({ping:1}).ok']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
+  crm-api:
+    profiles: [production]
+    build: {context: ., dockerfile: infrastructure/api.Dockerfile}
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+      crm-mongo: {condition: service_healthy}
+    networks: [crm_private, crm_egress]
+    mem_limit: 700m
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:4310/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
+  crm-web:
+    profiles: [production]
+    build: {context: ., dockerfile: infrastructure/web.Dockerfile}
+    restart: unless-stopped
+    depends_on:
+      crm-api: {condition: service_healthy}
+    networks: [crm_egress]
+    ports: ['127.0.0.1:4311:8080']
+    mem_limit: 128m
+    security_opt: [no-new-privileges:true]
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
+networks:
+  crm_private: {internal: true}
+  crm_egress: {}
+volumes:
+  crm_data: {}

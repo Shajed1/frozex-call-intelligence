@@ -1,0 +1,130 @@
+{
+  "name": "FROZEX CRM — Isolated End-to-End Test Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "5fcd35e6-fdb0-412b-8ba9-54f41af26eca",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const endpoint = $env.CRM_TEST_ENDPOINT || '';\nconst allowedPattern = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1|host\\.docker\\.internal|crm-api|[a-zA-Z0-9-]+\\.trycloudflare\\.com)(:\\d+)?\\/api\\/v1\\/integrations\\/n8n\\/events$/;\nif (!endpoint || !allowedPattern.test(endpoint)) {\n  throw new Error('Set isolated CRM_TEST_ENDPOINT to local proxy (e.g. http://127.0.0.1:4312/api/v1/integrations/n8n/events) or Cloudflare tunnel (https://<subdomain>.trycloudflare.com/api/v1/integrations/n8n/events)');\n}\n\nconst now = Date.now();\nconst execId = String($execution.id || Math.floor(Math.random() * 100000));\nconst standardCallId = 'retell_fixture_std_' + execId;\nconst delayedCallId = 'retell_fixture_delayed_' + execId;\n\n// 1. Standard Call Lifecycle Fixtures (call_started -> call_ended -> call_analyzed)\nconst callStarted = {\n  event: 'call_started',\n  call: {\n    call_id: standardCallId,\n    agent_id: 'agent_fixture',\n    call_type: 'phone_call',\n    direction: 'inbound',\n    to_number: '+15550101234',\n    from_number: '+15550109999',\n    call_status: 'ongoing',\n    start_timestamp: now - 65000\n  }\n};\n\nconst callEnded = {\n  event: 'call_ended',\n  call: {\n    call_id: standardCallId,\n    agent_id: 'agent_fixture',\n    call_type: 'phone_call',\n    direction: 'inbound',\n    to_number: '+15550101234',\n    from_number: '+15550109999',\n    call_status: 'ended',\n    start_timestamp: now - 65000,\n    end_timestamp: now - 5000,\n    duration_ms: 60000,\n    disconnection_reason: 'user_hangup'\n  }\n};\n\nconst callAnalyzed = {\n  event: 'call_analyzed',\n  call: {\n    call_id: standardCallId,\n    agent_id: 'agent_fixture',\n    call_type: 'phone_call',\n    direction: 'inbound',\n    to_number: '+15550101234',\n    from_number: '+15550109999',\n    call_status: 'ended',\n    start_timestamp: now - 65000,\n    end_timestamp: now - 5000,\n    duration_ms: 60000,\n    disconnection_reason: 'user_hangup',\n    call_analysis: {\n      call_summary: 'Customer called requesting quotation for commercial vinyl flooring installation next month.',\n      user_sentiment: 'Positive',\n      custom_analysis_data: {\n        is_potential_customer: true,\n        is_demo_test: false,\n        is_sales_call: false,\n        customer_intent: 'Commercial Flooring Quotation',\n        service_category: 'Flooring'\n      }\n    }\n  }\n};\n\n// 2. Delayed Analysis Scenario (call_analyzed arrived out-of-order)\nconst delayedAnalyzed = {\n  event: 'call_analyzed',\n  call: {\n    call_id: delayedCallId,\n    agent_id: 'agent_fixture',\n    call_type: 'phone_call',\n    direction: 'inbound',\n    to_number: '+15550101234',\n    from_number: '+15550108888',\n    call_status: 'ended',\n    start_timestamp: now - 35000,\n    end_timestamp: now - 5000,\n    duration_ms: 30000,\n    call_analysis: {\n      call_summary: 'Inquiry regarding urgent maintenance service.',\n      user_sentiment: 'Positive',\n      custom_analysis_data: {\n        is_potential_customer: true,\n        is_demo_test: false,\n        is_sales_call: false,\n        customer_intent: 'Urgent Maintenance'\n      }\n    }\n  }\n};\n\nreturn [\n  { json: { scenario: 'Standard Lifecycle - call_started', payload: callStarted } },\n  { json: { scenario: 'Standard Lifecycle - call_ended', payload: callEnded } },\n  { json: { scenario: 'Standard Lifecycle - call_analyzed', payload: callAnalyzed } },\n  { json: { scenario: 'Duplicate Delivery Test - duplicate call_analyzed', payload: callAnalyzed, isDuplicate: true } },\n  { json: { scenario: 'Delayed Analysis Scenario - early call_analyzed', payload: delayedAnalyzed } }\n];"
+      },
+      "id": "949d3ee0-a73e-4264-b65e-306d3a9545c6",
+      "name": "Synthetic Retell Fixtures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.CRM_WEBHOOK_SECRET;\nif (!secret || secret.length < 32) {\n  throw new Error('CRM_WEBHOOK_SECRET not configured or too short (must match CRM server .env)');\n}\n\nlet preservedNonce = null;\nlet preservedTimestamp = null;\n\nreturn $input.all().map(({ json }) => {\n  const payload = json.payload;\n  const body = JSON.stringify(payload);\n  \n  let timestamp;\n  let nonce;\n  \n  if (json.isDuplicate && preservedNonce && preservedTimestamp) {\n    // Use exact same timestamp and nonce for replay duplicate verification\n    timestamp = preservedTimestamp;\n    nonce = preservedNonce;\n  } else {\n    timestamp = String(Math.floor(Date.now() / 1000));\n    nonce = crypto.randomUUID();\n    if (json.scenario.includes('call_analyzed')) {\n      preservedTimestamp = timestamp;\n      preservedNonce = nonce;\n    }\n  }\n  \n  const signature = 'sha256=' + crypto.createHmac('sha256', secret)\n    .update(`${timestamp}.${nonce}.${body}`)\n    .digest('hex');\n    \n  return {\n    json: {\n      scenario: json.scenario,\n      endpoint: $env.CRM_TEST_ENDPOINT,\n      body,\n      timestamp,\n      nonce,\n      signature,\n      apiKey: secret\n    }\n  };\n});"
+      },
+      "id": "8cd699b9-f143-4228-b84b-6798f0a378a3",
+      "name": "HMAC-SHA256 Signer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.endpoint }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Frozex-CRM-Key",
+              "value": "={{ $json.apiKey }}"
+            },
+            {
+              "name": "X-Frozex-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-Frozex-Nonce",
+              "value": "={{ $json.nonce }}"
+            },
+            {
+              "name": "X-Frozex-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "e423629f-f462-4e14-91c1-bbf75dea0cd3",
+      "name": "Restricted Ingress HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Synthetic Retell Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic Retell Fixtures": {
+      "main": [
+        [
+          {
+            "node": "HMAC-SHA256 Signer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC-SHA256 Signer": {
+      "main": [
+        [
+          {
+            "node": "Restricted Ingress HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  }
+}

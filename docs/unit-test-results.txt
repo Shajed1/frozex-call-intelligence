@@ -1,0 +1,82 @@
+
+> frozex-call-intelligence@0.1.0 test
+> node --experimental-strip-types --test server/tests/*.test.ts
+
+TAP version 13
+# (node:877) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: connected inbound starts immediately and analysis pending
+ok 1 - connected inbound starts immediately and analysis pending
+  ---
+  duration_ms: 2.752437
+  type: 'test'
+  ...
+# Subtest: out of order does not regress final status or analysis
+ok 2 - out of order does not regress final status or analysis
+  ---
+  duration_ms: 2.622042
+  type: 'test'
+  ...
+# Subtest: duplicate event preserves one provider identity
+ok 3 - duplicate event preserves one provider identity
+  ---
+  duration_ms: 1.684543
+  type: 'test'
+  ...
+# Subtest: outbound, web, wrong agent and wrong phone excluded
+ok 4 - outbound, web, wrong agent and wrong phone excluded
+  ---
+  duration_ms: 0.394445
+  type: 'test'
+  ...
+# Subtest: unconnected attempt excluded
+ok 5 - unconnected attempt excluded
+  ---
+  duration_ms: 0.381099
+  type: 'test'
+  ...
+# Subtest: connected demo included as call but never qualified
+ok 6 - connected demo included as call but never qualified
+  ---
+  duration_ms: 1.293117
+  type: 'test'
+  ...
+# Subtest: unknown demo flag needs review
+ok 7 - unknown demo flag needs review
+  ---
+  duration_ms: 0.796704
+  type: 'test'
+  ...
+# Subtest: late analysis enriches original record
+ok 8 - late analysis enriches original record
+  ---
+  duration_ms: 0.529083
+  type: 'test'
+  ...
+# Subtest: empty older payload does not wipe fields
+ok 9 - empty older payload does not wipe fields
+  ---
+  duration_ms: 0.568239
+  type: 'test'
+  ...
+# Subtest: HMAC covers exact raw bytes and freshness
+ok 10 - HMAC covers exact raw bytes and freshness
+  ---
+  duration_ms: 2.830682
+  type: 'test'
+  ...
+# Subtest: canonical object order and authenticated encryption
+ok 11 - canonical object order and authenticated encryption
+  ---
+  duration_ms: 12.515925
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 216.389828

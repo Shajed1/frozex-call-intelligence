@@ -1,0 +1,16 @@
+
+{
+  "maxEffortLevel": "medium",
+  "permissions": {
+    "defaultMode": "acceptEdits"
+  },
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:20128",
+    "ANTHROPIC_AUTH_TOKEN": "sk-94e95d79e72b1c16-3bafae-f262bba3",
+    "ANTHROPIC_MODEL": "my-ai-combo",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "my-ai-combo",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "my-ai-combo",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "my-ai-combo",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
+  }
+}

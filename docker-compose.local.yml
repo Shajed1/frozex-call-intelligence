@@ -1,0 +1,6 @@
+services:
+  crm-mongo:
+    ports: ['127.0.0.1:27119:27017']
+    networks: [crm_private, crm_local]
+networks:
+  crm_local: {}
